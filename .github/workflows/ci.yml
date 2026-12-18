@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  quality:
+    name: Lint, pruebas unitarias y build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Linting
+        run: npm run lint
+      - name: Pruebas unitarias con cobertura (mínimo 70%)
+        run: npm run test:coverage
+      - name: Build
+        run: npm run build
+
+  e2e:
+    name: Pruebas E2E con cobertura
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Levantar backend mock y frontend instrumentado
+        run: |
+          npm run mock-server &
+          npm run start:coverage &
+          for i in $(seq 1 90); do
+            curl -sf http://127.0.0.1:4000/api/health > /dev/null && curl -sf http://127.0.0.1:3000 > /dev/null && exit 0
+            sleep 2
+          done
+          echo "Los servidores no iniciaron a tiempo" && exit 1
+      - name: Ejecutar Cypress
+        run: npx cypress run
+      - name: Reporte y verificación de cobertura E2E (mínimo 50%)
+        run: |
+          test -n "$(ls -A .nyc_output)" || (echo "No se generó cobertura E2E" && exit 1)
+          npx nyc report --reporter=text-summary
+          npm run e2e:check

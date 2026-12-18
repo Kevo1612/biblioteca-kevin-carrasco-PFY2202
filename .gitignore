@@ -1,0 +1,9 @@
+node_modules
+build
+coverage
+coverage-e2e
+.nyc_output
+cypress/screenshots
+cypress/videos
+.env.local
+.DS_Store
